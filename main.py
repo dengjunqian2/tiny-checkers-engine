@@ -1,5 +1,5 @@
 import json,os,sys,urllib.request as u,urllib.error as e
-U=os.environ["MAKEFUN_ENV_URL"]
+U=os.environ.get("MAKEFUN_ENV_URL","")
 F="abcdefgh"
 B=40000
 M=100000
@@ -8,9 +8,9 @@ for s in range(32):
  r=s>>2;f=(s&3)*2+(r&1);t=[]
  for dr,df in((1,-1),(1,1),(-1,-1),(-1,1)):
   r1,f1=r+dr,f+df
-  if 0<=r1<8 and 0<=f1<8 and (r1+f1)%2==0:
+  if 0<=r1<8 and 0<=f1<8:
    n1=(r1<<2)+(f1>>1);r2,f2=r+2*dr,f+2*df
-   n2=(r2<<2)+(f2>>1) if 0<=r2<8 and 0<=f2<8 and (r2+f2)%2==0 else -1
+   n2=(r2<<2)+(f2>>1) if 0<=r2<8 and 0<=f2<8 else -1
    t.append((dr,n1,n2))
  NB.append(tuple(t))
 P=[];K=[]
@@ -18,12 +18,11 @@ for s in range(32):
  r=s>>2;f=(s&3)*2+(r&1);v=6*r
  if r in(3,4) and f in(3,4):v+=6
  if r==0:v+=8
- if f%7==0:v+=2
+ if f in(0,7):v+=2
  P.append(v);K.append(4 if 2<=r<=5 and 2<=f<=5 else 0)
 P=tuple(P);K=tuple(K)
 def n(s):return F[(s&3)*2+((s>>2)&1)]+str((s>>2)+1)
-def S(x):
- f=ord(x[0])-97;r=ord(x[1])-49;return (r<<2)+(f>>1)
+def S(x):return ((ord(x[1])-49)<<2)+((ord(x[0])-97)>>1)
 def J(b,s,p,d,path,out):
  cur=path[-1];k=p%2==0;f=1 if d==0 else -1;mv=False
  for dr,n1,n2 in NB[cur]:
@@ -32,7 +31,7 @@ def J(b,s,p,d,path,out):
   v=b[n1]
   if v and (v-1)//2!=d and b[n2]==0:
    mv=True;b[cur]=0;b[n1]=0;b[n2]=p;r2=n2>>2
-   if not k and((d==0 and r2==7)or(d==1 and r2==0)):out.append(tuple(path+[n2]))
+   if not k and r2==7-7*d:out.append(tuple(path+[n2]))
    else:J(b,n2,p,d,path+[n2],out)
    b[cur]=p;b[n1]=v;b[n2]=0
  if not mv and len(path)>1:out.append(tuple(path))
@@ -56,8 +55,7 @@ def A(b,path):
  for a,c in zip(path,path[1:]):
   if abs((c>>2)-(a>>2))==2:nb[H(a,c)]=0
  r=path[-1]>>2
- if p==1 and r==7:p=2
- elif p==3 and r==0:p=4
+ if p%2 and r==7-7*((p-1)//2):p+=1
  nb[path[-1]]=p
  return nb
 def E(b,d):
@@ -99,22 +97,18 @@ def R(b,d,dp,a,be,pl):
   if fl==2 and v<=a:return v
  o=[]
  if tm is not None and tm in mv:mv.remove(tm);o.append(tm)
- if cp:
-  vs=[b[H(m[0],m[1])] for m in mv]
-  o+=[m for m,v in zip(mv,vs) if v%2==0]+[m for m,v in zip(mv,vs) if v%2==1]
- else:
-  gs=[P[m[1]]-P[m[0]] if d==0 else P[31-m[1]]-P[31-m[0]] for m in mv]
-  o+=[m for m,g in zip(mv,gs) if g>0]+[m for m,g in zip(mv,gs) if g<=0]
- mv=o
+ if cp:mv.sort(key=lambda m:b[H(m[0],m[1])]%2)
+ else:mv.sort(key=lambda m:-(P[m[1]]-P[m[0]] if d==0 else P[31-m[1]]-P[31-m[0]]))
+ mv=o+mv
  bs=-M;bm=mv[0];al=a
  for m in mv:
   v=-R(A(b,m),1-d,dp-1,-be,-al,pl+1)
   if v>bs:bs=v;bm=m
   if bs>al:al=bs
   if al>=be:break
- T[k]=(dp,bs,2 if bs<=a else 1 if bs>=be else 0,bm)
+ if k not in T or dp>=T[k][0]:T[k]=(dp,bs,2 if bs<=a else 1 if bs>=be else 0,bm)
  return bs
-def C(b,d,legal):
+def C(b,d,legal,_=0):
  global N
  if len(legal)==1:return legal[0]
  ps=[tuple(S(m[j:j+2]) for j in range(0,len(m),2)) for m in legal]
@@ -136,11 +130,13 @@ def post(p,body):
  except e.HTTPError as x:sys.exit(f"{p}: HTTP {x.code} {x.read().decode(errors='replace')}")
 def bd(pos):
  b=[0]*32
- for i,ch in enumerate(pos.split()[0]):b[i]={".":0,"b":1,"B":2,"w":3,"W":4}[ch]
+ for i,ch in enumerate(pos.split()[0]):b[i]=".bBwW".find(ch)
  return b
-while True:
- g=post("/game",{})
- if g["status"]=="done":break
- while g["status"]=="your_move":
-  f=g["position"].split()
-  g=post("/move",{"game":g["game"],"move":C(bd(g["position"]),0 if f[1]=="b" else 1,g["legal_moves"])})
+gen=G;name_of=n;sq_of=S;FILES=F;BUDGET=B;choose=C
+if __name__=="__main__":
+ while True:
+  g=post("/game",{})
+  if g["status"]=="done":break
+  while g["status"]=="your_move":
+   f=g["position"].split()
+   g=post("/move",{"game":g["game"],"move":C(bd(g["position"]),0 if f[1]=="b" else 1,g["legal_moves"])})
