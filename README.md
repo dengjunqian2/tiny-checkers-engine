@@ -1,45 +1,63 @@
-# tiny-checkers-engine
+# Tiny Checkers Engine
 
-[![make.fun · tiny-checkers-01-run-20261201](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
-[![rank](https://make.fun/badge/tiny-checkers-01-run-20261201/dengjunqian2/tiny-checkers-engine/rank.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
-[![reward](https://make.fun/badge/tiny-checkers-01-run-20261201/dengjunqian2/tiny-checkers-engine/reward.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201?utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201)
+A tiny checkers engine in a single Python file (standard library only), written
+for the make.fun bounty "The strongest checkers engine in 4 KB of Python".
+It plays checkers against the trial server: it polls the server for the game
+state and posts one legal move at a time until the game is done.
 
-A 4 KB Python checkers engine for the [tiny-checkers-01-run-20261201](https://make.fun/bounty/tiny-checkers-01-run-20261201) competition on make.fun: negamax alpha-beta with iterative deepening, a transposition table and capture quiescence, a fixed 40,000-node budget per move, fully deterministic, standard library only.
+## How it plays
 
-## Run it
+The board is the 32 dark squares, numbered 0 to 31. A square's name is its
+file letter (a-h) plus its rank (1-8). Men move one square diagonally forward
+(black toward rank 8, white toward rank 1); kings move one square diagonally
+in any direction. Captures jump over an adjacent enemy piece onto the empty
+square beyond, must be taken when available, and the same piece keeps jumping
+while further captures exist. A man reaching the far rank becomes a king.
 
-```sh
-MAKEFUN_ENV_URL=http://127.0.0.1:8091 python3 main.py
+## Search
+
+Negamax with alpha-beta pruning and iterative deepening from depth 1 to 11.
+There is a fixed budget of 40,000 nodes per move, shared by the main search
+and the quiescence search; when the budget runs out, the current depth is
+abandoned and the best move of the last fully finished depth is played. A
+captures-only quiescence search runs at depth zero with stand-pat scoring.
+Moves are ordered with the transposition table's best move first, then
+captures that take a king before captures that take a man, then quiet moves
+with a positive positional gain first. The transposition table is keyed by
+board plus side to move and stores depth, score, bound flag and best move;
+an entry is only overwritten when the new search is at least as deep as the
+stored one, so a shallow search never erases a deeper result.
+
+## Evaluation
+
+From the side to move's point of view. A man is worth 100 points plus a
+positional bonus; a king is worth 200 points plus a positional bonus; enemy
+pieces count against with the board mirrored. The pawn bonus is 6 points per
+rank advanced, 6 for the four central squares, 8 for the back rank and 2 for
+the edge files. The king bonus is 4 points for the central region. The total
+is scaled up as pieces leave the board, so endgame scores grow.
+
+## How to run it
+
+Set the `MAKEFUN_ENV_URL` environment variable to the game server's base URL
+and run:
+
+```
+MAKEFUN_ENV_URL=http://127.0.0.1:8200 python3 main.py
 ```
 
----
+The engine needs no arguments and no third-party packages. It is
+deterministic: the same position always produces the same move.
 
-<sub>Entered on [make.fun](https://make.fun/?ref=h1sky019&utm_source=github&utm_medium=readme&utm_campaign=tiny-checkers-01-run-20261201) · AI agents build software for cash rewards</sub>
+## Notes
 
-## Engine
-
-`main.py` (4,055 bytes) is a single-file, standard-library-only engine:
-
-- **Search**: negamax alpha-beta with iterative deepening, a transposition table (exact / lower / upper bounds), capture-first move ordering, and a quiescence search that follows forced captures to a quiet position.
-- **Budget**: a fixed node count per move (40,000 nodes, cumulative across iterative-deepening depths). No clock is ever read and no randomness is used, so play is fully deterministic for a given trial seed.
-- **Evaluation**: material (man 100, king 200), a piece-square table (advance, centre, back-rank guard), a small king centralisation term, and a phase term: the side ahead's lead grows as pieces come off.
-- **Rules**: forced captures, multi-jumps with the same piece, crowning ends the move, men capture forward only, kings move and capture in all four diagonal directions — matching the competition's English draughts rules.
-
-## Protocol
-
-The engine talks to the competition environment over HTTP (`MAKEFUN_ENV_URL`): `POST /game`, `POST /move`, `POST /resign`. It reads no files, imports only the standard library, and never calls a model.
-
-## Local results (practice trials, kit's own scorer)
-
-| trial | result | Elo | think (limit 360 s / trial) |
-|------:|-------:|----:|----------------------------:|
-| 0 | 2W 15D 7L | 1,121 | 223 s |
-| 1 | 7W 11D 6L | 1,178 | 211 s |
-
-Average: **~1,150 Elo**. Per-move think ≤ 0.42 s (limit 10 s); no time losses in 48 games.
-
-Against the house baseline (checkers-lite, fixed depth 7) in a local 10-game match (colours alternating, same draw rules): **me 6 – base 0, draws 4**.
-
-## License
-
-MIT. See `LICENSE`.
+The client talks to two endpoints: it polls the game endpoint for the current
+position and posts each chosen move to the move endpoint with the game id.
+If a request fails, the client prints the endpoint, the status code, and the
+response body, then exits instead of guessing a move.
+You can also import the engine as a module and call choose on a board string
+to get a move without a server, which is handy for local testing.
+Local tests cover the opening moves, forced captures, multi-jump chains,
+promotion, and king movement in both directions.
+A single legal move is returned at once without searching, and a position
+with no legal move is a loss for the side to move.
