@@ -1,144 +1,148 @@
-import os,json,urllib.request as u
-U=os.environ.get('MAKEFUN_ENV_URL','')
-BUDGET=int(os.environ.get('CK_BUDGET','20000'))
-FILES='abcdefgh'
-def name_of(s):
- r=s>>2;return FILES[(s&3)*2+(r&1)]+str(r+1)
-def sq_of(n):
- f=FILES.index(n[0]);r=int(n[1])-1;return (r<<2)+(f>>1)
-A=[[] for _ in range(32)];J=[[] for _ in range(32)]
-for s in range(32):
- r=s>>2;f=(s&3)*2+(r&1)
- for d,e in((1,1),(1,-1),(-1,1),(-1,-1)):
-  a,b=r+d,f+e
-  if 0<=a<8 and 0<=b<8:
-   t=(a<<2)+(b>>1);A[s].append((t,d));c,g=r+2*d,f+2*e
-   if 0<=c<8 and 0<=g<8:J[s].append((t,(c<<2)+(g>>1),d))
-def jc(b,s,p,ph,o,d):
- f=1-d*2;h=0
- for m,l,g in J[s]:
-  if p%2 and g!=f:continue
-  q=b[m]
-  if q and (q-1>>1)!=d and not b[l]:
-   h=1;c=b[:];c[s]=0;c[m]=0
-   if p%2 and (l>>2)==7-7*d:o.append(ph+(l,))
-   else:c[l]=p;jc(c,l,p,ph+(l,),o,d)
- if not h and len(ph)>1:o.append(ph)
-def gen(b,d):
- C=[]
- for s,p in enumerate(b):
-  if p and (p-1>>1)==d:jc(b,s,p,(s,),C,d)
- if C:return C,[]
- Q=[]
- for s,p in enumerate(b):
-  if p and (p-1>>1)==d:
-   f=1-d*2
-   for t,g in A[s]:
-    if (p%2==0 or g==f) and not b[t]:Q.append((s,t))
- return [],Q
-def ap(b,m,d):
- c=b[:];p=c[m[0]];c[m[0]]=0
- for i in range(len(m)-1):
-  a,e=m[i],m[i+1]
-  if abs((a>>2)-(e>>2))==2:
-   for x,l,g in J[a]:
-    if l==e:c[x]=0
- l=m[-1]
- if p%2 and (l>>2)==7-7*d:p+=1
- c[l]=p;return c
-def sc(b,m):
- v=0
- for i in range(len(m)-1):
-  a,e=m[i],m[i+1]
-  if abs((a>>2)-(e>>2))==2:
-   for x,l,g in J[a]:
-    if l==e:
-     q=b[x];v+=300 if q%2==0 else 100
- p=b[m[0]]
- if p%2 and (m[-1]>>2)==7-7*((p-1)>>1):v+=50
- return v
-def ev(b,d):
- s=0;n=0
- for q,p in enumerate(b):
-  if p:
-   n+=1;r=q>>2;f=(q&3)*2+(r&1);c=3-abs(2*f-7)//2
-   if p==1:s+=100+5*r+2*c+(8 if r==0 else 0)
-   elif p==3:s-=100+5*(7-r)+2*c+(8 if r==7 else 0)
-   elif p==2:s+=200+2*c
-   else:s-=200+2*c
- if n<12:s+=s*(12-n)//32
- return s*(1-2*d)
-T={};N=[0]
-class E(Exception):pass
-def qs(b,d,a,be,pl,nc,qd):
- N[0]+=1
- if N[0]>BUDGET:raise E
- if nc>=40:return 0
- C,Q=gen(b,d)
- if C:
-  if qd<=0:return ev(b,d)
-  C.sort(key=lambda m:sc(b,m),reverse=True)
-  v=-10**9
-  for m in C:
-   w=-qs(ap(b,m,d),1-d,-be,-a,pl+1,0,qd-1)
-   if w>v:v=w
-   if v>a:a=v
-   if a>=be:break
-  return v
- if not Q:return -99999+pl
- return ev(b,d)
-def sr(b,d,dp,a,be,pl,nc):
- N[0]+=1
- if N[0]>BUDGET:raise E
- if nc>=40:return 0
- k=(bytes(b),d,nc);z=T.get(k);a0=a;b0=be
- if z and z[0]>=dp:
-  if z[1]==0:return z[2]
-  if z[1]==1:a=max(a,z[2])
-  else:be=min(be,z[2])
-  if a>=be:return z[2]
- if dp<=0:return qs(b,d,a,be,pl,nc,16)
- C,Q=gen(b,d);M=C if C else Q
- if not M:return -99999+pl
- M.sort(key=lambda m:((10000 if z and m==z[3] else 0)+sc(b,m)),reverse=True)
- v=-10**9;bm=None
- for m in M:
-  w=-sr(ap(b,m,d),1-d,dp-1,-be,-a,pl+1,0 if abs((m[0]>>2)-(m[1]>>2))==2 else nc+1)
-  if w>v:v=w;bm=m
-  if v>a:a=v
-  if a>=be:break
- fl=0 if a0<v<b0 else (1 if v>=b0 else 2)
- if k not in T or dp>=T[k][0]:T[k]=(dp,fl,v,bm)
- return v
-def rt(b,d,dp,nc):
- C,Q=gen(b,d);M=C if C else Q
- M.sort(key=lambda m:sc(b,m),reverse=True)
- a=-10**9;bm=M[0]
- for m in M:
-  w=-sr(ap(b,m,d),1-d,dp-1,-10**9,-a,1,0 if abs((m[0]>>2)-(m[1]>>2))==2 else nc+1)
-  if w>a:a=w;bm=m
- return a,bm
-def choose(b,d,legal,nc):
- C,Q=gen(b,d);M=C if C else Q
- if len(M)==1:return ''.join(name_of(s) for s in M[0])
- M.sort(key=lambda m:sc(b,m),reverse=True)
- N[0]=0;best=M[0]
+import json as j,os,sys,urllib.request as u
+V=os.environ.get("MAKEFUN_ENV_URL") or sys.exit("x")
+def P(p,b):
+ r=u.Request(V+p,data=j.dumps(b).encode(),headers={"content-type":"application/json"})
  try:
-  dp=1
-  while dp<32:
-   v,bm=rt(b,d,dp,nc);best=bm;dp+=1
- except E:pass
- return ''.join(name_of(s) for s in best)
-def post(p,o):
- r=u.Request(U+p,data=json.dumps(o).encode(),headers={'Content-Type':'application/json'})
- return json.load(u.urlopen(r,timeout=300))
-def main():
- while 1:
-  g=post('/game',{})
-  if g.get('status')=='done':return
-  while g.get('status')=='your_move':
-   p=g['position'].split(' ');b=['.bBwW'.index(c) for c in p[0]];d=p[1]!='b'
-   mv=choose(b,d,g.get('legal_moves') or [],int(p[2]))
-   if g.get('legal_moves') and mv not in g['legal_moves']:mv=g['legal_moves'][0]
-   g=post('/move',{'game':g['game'],'move':mv})
-if __name__=='__main__':main()
+  with u.urlopen(r) as s:return j.load(s)
+ except Exception as e:sys.exit(str(e))
+F="abcdefgh"
+S=[];J=[];M=[[-1]*32 for _ in range(32)]
+for i in range(32):
+ r=i//4;f=(i%4)*2+r%2;s=[];t=[]
+ for dr,df in((1,-1),(1,1),(-1,-1),(-1,1)):
+  a=r+dr;c=f+df
+  s.append(a*4+(c-a%2)//2 if 0<=a<8 and 0<=c<8 else -1)
+  a=r+2*dr;c=f+2*df
+  q=a*4+(c-a%2)//2 if 0<=a<8 and 0<=c<8 else -1
+  t.append(q)
+  if q>=0:M[i][q]=s[-1]
+ S.append(s);J.append(t)
+PM=[];PK=[]
+for i in range(32):
+ r=i//4;f=(i%4)*2+r%2;c=f if f<4 else 7-f
+ PM.append((6,10,3,5,4,6,8,8)[r]+2*c)
+ PK.append(2*c)
+D={'b':1,'B':2,'w':-1,'W':-2,'.':0}
+def E(b):
+ t=0
+ for i,p in enumerate(b):
+  if p==1:t+=100+PM[i]
+  elif p==2:t+=200+PK[i]
+  elif p==-1:t-=100+PM[31-i]
+  elif p==-2:t-=200+PK[31-i]
+ return t
+def jp(b,i,s,p,o):
+ z=b[i];a=0
+ for d in range(4):
+  if abs(z)<2 and (d<2)!=(s>0):continue
+  m=S[i][d];t=J[i][d]
+  if m>=0 and t>=0 and b[t]==0 and b[m]*s<0:
+   a=1;v=b[m];b[m]=0;b[i]=0;b[t]=z
+   if (s>0 and t>=28) or (s<0 and t<4):o.append(p+[t])
+   else:jp(b,t,s,p+[t],o)
+   b[m]=v;b[i]=z;b[t]=0
+ if not a and len(p)>1:o.append(p)
+def cp(b,s):
+ o=[]
+ for i,p in enumerate(b):
+  if p*s>0:jp(b,i,s,[i],o)
+ return o
+def gn(b,s):
+ c=cp(b,s)
+ if c:return c
+ o=[]
+ for i,p in enumerate(b):
+  if p*s>0:
+   for d in range(4):
+    if abs(p)<2 and (d<2)!=(s>0):continue
+    t=S[i][d]
+    if t>=0 and b[t]==0:o.append([i,t])
+ return o
+def ap(b,m,s):
+ n=b[:];z=n[m[0]];n[m[0]]=0
+ for k in range(len(m)-1):
+  q=M[m[k]][m[k+1]]
+  if q>=0:n[q]=0
+ n[m[-1]]=z
+ if z==1 and m[-1]>=28:n[m[-1]]=2
+ elif z==-1 and m[-1]<4:n[m[-1]]=-2
+ return n
+class O(Exception):pass
+N=[0];BUD=22000;TT={};K=[[None,None] for _ in range(128)];H=[0]*1024
+def ok(m,s,y):
+ c=len(m)-1 if len(m)>2 or abs(m[1]//4-m[0]//4)==2 else 0
+ if c:return 20000+100*c
+ v=H[m[0]*32+m[1]]
+ if m==K[y][0]:v+=6000
+ elif m==K[y][1]:v+=5000
+ return v+(PM[m[-1]]-PM[m[0]] if s>0 else PM[31-m[-1]]-PM[31-m[0]])
+def ab(b,s,d,a,be,y):
+ N[0]+=1
+ if N[0]>BUD:raise O
+ if d>0:
+  k=(tuple(b),s);e=TT.get(k);t=None
+  if e:
+   if e[0]>=d:
+    if e[2]==0:return e[1]
+    if e[2]==1:a=max(a,e[1])
+    else:be=min(be,e[1])
+    if a>=be:return e[1]
+   t=e[3]
+  mv=gn(b,s)
+  if not mv:return -10000+y
+  mv.sort(key=lambda m:-ok(m,s,y))
+  if t is not None and t in mv:mv.remove(t);mv.insert(0,t)
+ else:
+  st=s*E(b)
+  if st>=be:return be
+  if st>a:a=st
+  mv=cp(b,s)
+  if not mv:return a
+  mv.sort(key=lambda m:-len(m))
+ a0=a;b0=be;bs=-10**9;bm=None
+ for m in mv:
+  v=-ab(ap(b,m,s),-s,d-1,-be,-a,y+1)
+  if v>bs:bs=v;bm=m
+  if v>a:a=v
+  if a>=be:
+   if d>0 and not(len(m)>2 or abs(m[1]//4-m[0]//4)==2):
+    if K[y][0]!=m:K[y][1]=K[y][0];K[y][0]=m
+    H[m[0]*32+m[1]]=min(H[m[0]*32+m[1]]+d*d,999)
+   break
+ if d>0 and (not e or e[0]<=d):TT[k]=(d,bs,2 if bs<=a0 else 1 if bs>=b0 else 0,bm)
+ return bs if d>0 else a
+def sq(n):
+ f=ord(n[0])-97;r=int(n[1])-1
+ return r*4+(f-r%2)//2
+def nm(i):
+ r=i//4;f=(i%4)*2+r%2
+ return F[f]+str(r+1)
+def rt(b,s,ms,d):
+ a=-10**9;bm=None
+ for m in ms:
+  v=-ab(ap(b,m,s),-s,d-1,-10**9,10**9,1)
+  if v>a:a=v;bm=m
+ return bm
+def ch(po,lg):
+ if len(lg)<2:return lg[0]
+ f=po.split();b=[D.get(c,0) for c in f[0]];s=1 if f[1]=='b' else -1
+ ms=[[sq(x[i:i+2]) for i in range(0,len(x),2)] for x in lg]
+ ms.sort(key=lambda m:-ok(m,s,0))
+ global TT,K,H
+ TT={};K=[[None,None] for _ in range(128)];H=[0]*1024;N[0]=0
+ bs=ms[0];d=1
+ while d<65:
+  try:bs=rt(b,s,ms,d)
+  except O:break
+  ms=[bs]+[m for m in ms if m!=bs]
+  if N[0]>=BUD:break
+  d+=1
+ return "".join(nm(i) for i in bs)
+if __name__=="__main__":
+ while True:
+  g=P("/game",{})
+  if g["status"]=="done":break
+  while g["status"]=="your_move":
+   g=P("/move",{"game":g["game"],"move":ch(g["position"],g["legal_moves"])})
+  print(g['game'],g['outcome'],file=sys.stderr)
+ print(g.get('wins'),g.get('draws'),g.get('losses'),file=sys.stderr)
